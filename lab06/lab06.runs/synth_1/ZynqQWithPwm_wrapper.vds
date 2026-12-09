@@ -1,0 +1,258 @@
+INFO: [Common 17-3922] A valid Vivado Design Suite BASIC license has been detected. Your current license is active and will expire on 04-sep-2027.
+#-----------------------------------------------------------
+# Vivado v2026.1 (64-bit)
+# SW Build 6511674 on Tue Jun 16 11:02:23 MDT 2026
+# IP Build 6504888 on Tue Jun 09 09:05:25 MDT 2026
+# SharedData Build 6501428 on Mon Jun 08 17:34:18 MDT 2026
+# Start of session at: Tue Dec  8 21:01:32 2026
+# Process ID         : 32976
+# Current directory  : C:/Users/maitr/Documents/EENG484/lab06/lab06.runs/synth_1
+# Command line       : vivado.exe -log ZynqQWithPwm_wrapper.vds -product Vivado -mode batch -messageDb vivado.pb -notrace -source ZynqQWithPwm_wrapper.tcl
+# Log file           : C:/Users/maitr/Documents/EENG484/lab06/lab06.runs/synth_1/ZynqQWithPwm_wrapper.vds
+# Journal file       : C:/Users/maitr/Documents/EENG484/lab06/lab06.runs/synth_1\vivado.jou
+# Running On         : R-Zenbook
+# Platform           : Windows 11
+# Operating System   : 26200
+# Processor Detail   : Intel(R) Core(TM) Ultra 9 285H
+# CPU Frequency      : 3686 MHz
+# CPU Physical cores : 16
+# CPU Logical cores  : 16
+# Host memory        : 33685 MB
+# Swap memory        : 3765 MB
+# Total Virtual      : 37451 MB
+# Available Virtual  : 7267 MB
+#-----------------------------------------------------------
+source ZynqQWithPwm_wrapper.tcl -notrace
+INFO: [IP_Flow 19-234] Refreshing IP repositories
+INFO: [IP_Flow 19-1700] Loaded user IP repository 'c:/Users/maitr/Documents/EENG484/ip_repo'.
+INFO: [IP_Flow 19-1700] Loaded user IP repository 'c:/Users/maitr/Documents/EENG484/RD_hdmi_ip2020'.
+INFO: [IP_Flow 19-1700] Loaded user IP repository 'c:/Users/maitr/Documents/EENG484/myRepo'.
+INFO: [IP_Flow 19-2313] Loaded Vivado IP repository 'C:/Xilinx/2026.1/Vivado/data/ip'.
+Command: synth_design -top ZynqQWithPwm_wrapper -part xc7z010clg400-1
+Starting synth_design
+Attempting to get a license for feature 'Vivado_Synthesis' and/or device 'xc7z010'
+INFO: [Common 17-349] Got license for feature 'Vivado_Synthesis' and/or device 'xc7z010'
+INFO: [Device 21-403] Loading part xc7z010clg400-1
+INFO: [Designutils 20-5008] Incremental synthesis strategy default
+INFO: [Synth 8-7079] Multithreading enabled for synth_design using a maximum of 2 processes.
+INFO: [Synth 8-7078] Launching helper process for spawning children vivado processes
+INFO: [Synth 8-7075] Helper process launched with PID 37560
+---------------------------------------------------------------------------------
+Starting RTL Elaboration : Time (s): cpu = 00:00:03 ; elapsed = 00:00:04 . Memory (MB): peak = 1425.445 ; gain = 577.102
+---------------------------------------------------------------------------------
+INFO: [Synth 8-638] synthesizing module 'ZynqQWithPwm_wrapper' [C:/Users/maitr/Documents/EENG484/lab06/lab06.gen/sources_1/bd/ZynqQWithPwm/hdl/ZynqQWithPwm_wrapper.vhd:55]
+INFO: [Synth 8-3491] module 'ZynqQWithPwm' declared at 'c:/Users/maitr/Documents/EENG484/lab06/lab06.gen/sources_1/bd/ZynqQWithPwm/synth/ZynqQWithPwm.vhd:15' bound to instance 'ZynqQWithPwm_i' of component 'ZynqQWithPwm' [C:/Users/maitr/Documents/EENG484/lab06/lab06.gen/sources_1/bd/ZynqQWithPwm/hdl/ZynqQWithPwm_wrapper.vhd:96]
+INFO: [Synth 8-638] synthesizing module 'ZynqQWithPwm' [c:/Users/maitr/Documents/EENG484/lab06/lab06.gen/sources_1/bd/ZynqQWithPwm/synth/ZynqQWithPwm.vhd:59]
+INFO: [Synth 8-3491] module 'ZynqQWithPwm_axi_smc_1' declared at 'C:/Users/maitr/Documents/EENG484/lab06/lab06.runs/synth_1/.Xil/Vivado-32976-R-Zenbook/realtime/ZynqQWithPwm_axi_smc_1_stub.vhdl:6' bound to instance 'axi_smc' of component 'ZynqQWithPwm_axi_smc_1' [c:/Users/maitr/Documents/EENG484/lab06/lab06.gen/sources_1/bd/ZynqQWithPwm/synth/ZynqQWithPwm.vhd:343]
+INFO: [Synth 8-638] synthesizing module 'ZynqQWithPwm_axi_smc_1' [C:/Users/maitr/Documents/EENG484/lab06/lab06.runs/synth_1/.Xil/Vivado-32976-R-Zenbook/realtime/ZynqQWithPwm_axi_smc_1_stub.vhdl:77]
+INFO: [Synth 8-3491] module 'ZynqQWithPwm_processing_system7_0_0' declared at 'C:/Users/maitr/Documents/EENG484/lab06/lab06.runs/synth_1/.Xil/Vivado-32976-R-Zenbook/realtime/ZynqQWithPwm_processing_system7_0_0_stub.vhdl:6' bound to instance 'processing_system7_0' of component 'ZynqQWithPwm_processing_system7_0_0' [c:/Users/maitr/Documents/EENG484/lab06/lab06.gen/sources_1/bd/ZynqQWithPwm/synth/ZynqQWithPwm.vhd:405]
+INFO: [Synth 8-638] synthesizing module 'ZynqQWithPwm_processing_system7_0_0' [C:/Users/maitr/Documents/EENG484/lab06/lab06.runs/synth_1/.Xil/Vivado-32976-R-Zenbook/realtime/ZynqQWithPwm_processing_system7_0_0_stub.vhdl:84]
+INFO: [Synth 8-3491] module 'ZynqQWithPwm_rst_ps7_0_50M_1' declared at 'C:/Users/maitr/Documents/EENG484/lab06/lab06.runs/synth_1/.Xil/Vivado-32976-R-Zenbook/realtime/ZynqQWithPwm_rst_ps7_0_50M_1_stub.vhdl:6' bound to instance 'rst_ps7_0_50M' of component 'ZynqQWithPwm_rst_ps7_0_50M_1' [c:/Users/maitr/Documents/EENG484/lab06/lab06.gen/sources_1/bd/ZynqQWithPwm/synth/ZynqQWithPwm.vhd:474]
+INFO: [Synth 8-638] synthesizing module 'ZynqQWithPwm_rst_ps7_0_50M_1' [C:/Users/maitr/Documents/EENG484/lab06/lab06.runs/synth_1/.Xil/Vivado-32976-R-Zenbook/realtime/ZynqQWithPwm_rst_ps7_0_50M_1_stub.vhdl:28]
+INFO: [Synth 8-3491] module 'ZynqQWithPwm_scopeFg_ip_0_0' declared at 'C:/Users/maitr/Documents/EENG484/lab06/lab06.runs/synth_1/.Xil/Vivado-32976-R-Zenbook/realtime/ZynqQWithPwm_scopeFg_ip_0_0_stub.vhdl:6' bound to instance 'scopeFg_ip_0' of component 'ZynqQWithPwm_scopeFg_ip_0_0' [c:/Users/maitr/Documents/EENG484/lab06/lab06.gen/sources_1/bd/ZynqQWithPwm/synth/ZynqQWithPwm.vhd:487]
+INFO: [Synth 8-638] synthesizing module 'ZynqQWithPwm_scopeFg_ip_0_0' [C:/Users/maitr/Documents/EENG484/lab06/lab06.runs/synth_1/.Xil/Vivado-32976-R-Zenbook/realtime/ZynqQWithPwm_scopeFg_ip_0_0_stub.vhdl:55]
+INFO: [Synth 8-256] done synthesizing module 'ZynqQWithPwm' (0#1) [c:/Users/maitr/Documents/EENG484/lab06/lab06.gen/sources_1/bd/ZynqQWithPwm/synth/ZynqQWithPwm.vhd:59]
+INFO: [Synth 8-256] done synthesizing module 'ZynqQWithPwm_wrapper' (0#1) [C:/Users/maitr/Documents/EENG484/lab06/lab06.gen/sources_1/bd/ZynqQWithPwm/hdl/ZynqQWithPwm_wrapper.vhd:55]
+WARNING: [Synth 8-3848] Net NLW_processing_system7_0_Core0_nFIQ_UNCONNECTED in module/entity ZynqQWithPwm does not have driver. [c:/Users/maitr/Documents/EENG484/lab06/lab06.gen/sources_1/bd/ZynqQWithPwm/synth/ZynqQWithPwm.vhd:306]
+---------------------------------------------------------------------------------
+Finished RTL Elaboration : Time (s): cpu = 00:00:05 ; elapsed = 00:00:05 . Memory (MB): peak = 1552.609 ; gain = 704.266
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Handling Custom Attributes
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Handling Custom Attributes : Time (s): cpu = 00:00:05 ; elapsed = 00:00:05 . Memory (MB): peak = 1552.609 ; gain = 704.266
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished RTL Optimization Phase 1 : Time (s): cpu = 00:00:05 ; elapsed = 00:00:05 . Memory (MB): peak = 1552.609 ; gain = 704.266
+---------------------------------------------------------------------------------
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.001 . Memory (MB): peak = 1552.609 ; gain = 0.000
+INFO: [Project 1-570] Preparing netlist for logic optimization
+
+Processing XDC Constraints
+Initializing timing engine
+Parsing XDC File [c:/Users/maitr/Documents/EENG484/lab06/lab06.gen/sources_1/bd/ZynqQWithPwm/ip/ZynqQWithPwm_processing_system7_0_0/ZynqQWithPwm_processing_system7_0_0/ZynqQWithPwm_processing_system7_0_0_in_context.xdc] for cell 'ZynqQWithPwm_i/processing_system7_0'
+Finished Parsing XDC File [c:/Users/maitr/Documents/EENG484/lab06/lab06.gen/sources_1/bd/ZynqQWithPwm/ip/ZynqQWithPwm_processing_system7_0_0/ZynqQWithPwm_processing_system7_0_0/ZynqQWithPwm_processing_system7_0_0_in_context.xdc] for cell 'ZynqQWithPwm_i/processing_system7_0'
+Parsing XDC File [c:/Users/maitr/Documents/EENG484/lab06/lab06.gen/sources_1/bd/ZynqQWithPwm/ip/ZynqQWithPwm_axi_smc_1/ZynqQWithPwm_axi_smc_1/ZynqQWithPwm_axi_smc_1_in_context.xdc] for cell 'ZynqQWithPwm_i/axi_smc'
+Finished Parsing XDC File [c:/Users/maitr/Documents/EENG484/lab06/lab06.gen/sources_1/bd/ZynqQWithPwm/ip/ZynqQWithPwm_axi_smc_1/ZynqQWithPwm_axi_smc_1/ZynqQWithPwm_axi_smc_1_in_context.xdc] for cell 'ZynqQWithPwm_i/axi_smc'
+Parsing XDC File [c:/Users/maitr/Documents/EENG484/lab06/lab06.gen/sources_1/bd/ZynqQWithPwm/ip/ZynqQWithPwm_rst_ps7_0_50M_1/ZynqQWithPwm_rst_ps7_0_50M_1/ZynqQWithPwm_rst_ps7_0_50M_1_in_context.xdc] for cell 'ZynqQWithPwm_i/rst_ps7_0_50M'
+Finished Parsing XDC File [c:/Users/maitr/Documents/EENG484/lab06/lab06.gen/sources_1/bd/ZynqQWithPwm/ip/ZynqQWithPwm_rst_ps7_0_50M_1/ZynqQWithPwm_rst_ps7_0_50M_1/ZynqQWithPwm_rst_ps7_0_50M_1_in_context.xdc] for cell 'ZynqQWithPwm_i/rst_ps7_0_50M'
+Parsing XDC File [c:/Users/maitr/Documents/EENG484/lab06/lab06.gen/sources_1/bd/ZynqQWithPwm/ip/ZynqQWithPwm_scopeFg_ip_0_0/ZynqQWithPwm_scopeFg_ip_0_0/ZynqQWithPwm_scopeFg_ip_0_0_in_context.xdc] for cell 'ZynqQWithPwm_i/scopeFg_ip_0'
+Finished Parsing XDC File [c:/Users/maitr/Documents/EENG484/lab06/lab06.gen/sources_1/bd/ZynqQWithPwm/ip/ZynqQWithPwm_scopeFg_ip_0_0/ZynqQWithPwm_scopeFg_ip_0_0/ZynqQWithPwm_scopeFg_ip_0_0_in_context.xdc] for cell 'ZynqQWithPwm_i/scopeFg_ip_0'
+Parsing XDC File [C:/Users/maitr/Documents/EENG484/lab06/files/constraints/scopeFg.xdc]
+WARNING: [Vivado 12-627] No clocks matched 'clk_fpga_0'. [C:/Users/maitr/Documents/EENG484/lab06/files/constraints/scopeFg.xdc:145]
+INFO: [Vivado 12-626] No clocks found. Please use 'create_clock' or 'create_generated_clock' command to create clocks. [C:/Users/maitr/Documents/EENG484/lab06/files/constraints/scopeFg.xdc:145]
+CRITICAL WARNING: [Vivado 12-4739] set_clock_groups:No valid object(s) found for '-group [get_clocks clk_fpga_0]'. [C:/Users/maitr/Documents/EENG484/lab06/files/constraints/scopeFg.xdc:145]
+Resolution: Check if the specified object(s) exists in the current design. If it does, ensure that the correct design hierarchy was specified for the object. If you are working with clocks, make sure create_clock was used to create the clock object before it is referenced.
+CRITICAL WARNING: [Vivado 12-4739] set_clock_groups:No valid object(s) found for '-group '. [C:/Users/maitr/Documents/EENG484/lab06/files/constraints/scopeFg.xdc:145]
+Resolution: Check if the specified object(s) exists in the current design. If it does, ensure that the correct design hierarchy was specified for the object. If you are working with clocks, make sure create_clock was used to create the clock object before it is referenced.
+Finished Parsing XDC File [C:/Users/maitr/Documents/EENG484/lab06/files/constraints/scopeFg.xdc]
+WARNING: [Project 1-498] One or more constraints failed evaluation while reading constraint file [C:/Users/maitr/Documents/EENG484/lab06/files/constraints/scopeFg.xdc] and the design contains unresolved black boxes. These constraints will be read post-synthesis (as long as their source constraint file is marked as used_in_implementation) and should be applied correctly then. You should review the constraints listed in the file [.Xil/ZynqQWithPwm_wrapper_propImpl.xdc] and check the run log file to verify that these constraints were correctly applied.
+INFO: [Project 1-236] Implementation specific constraints were found while reading constraint file [C:/Users/maitr/Documents/EENG484/lab06/files/constraints/scopeFg.xdc]. These constraints will be ignored for synthesis but will be used in implementation. Impacted constraints are listed in the file [.Xil/ZynqQWithPwm_wrapper_propImpl.xdc].
+Resolution: To avoid this warning, move constraints listed in [.Xil/ZynqQWithPwm_wrapper_propImpl.xdc] to another XDC file and exclude this new file from synthesis with the used_in_synthesis property (File Properties dialog in GUI) and re-run elaboration/synthesis.
+Parsing XDC File [C:/Users/maitr/Documents/EENG484/lab06/lab06.runs/synth_1/dont_touch.xdc]
+Finished Parsing XDC File [C:/Users/maitr/Documents/EENG484/lab06/lab06.runs/synth_1/dont_touch.xdc]
+Completed Processing XDC Constraints
+
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00 . Memory (MB): peak = 1552.609 ; gain = 0.000
+INFO: [Project 1-111] Unisim Transformation Summary:
+No Unisim elements were transformed.
+
+Constraint Validation Runtime : Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.009 . Memory (MB): peak = 1552.609 ; gain = 0.000
+---------------------------------------------------------------------------------
+Finished Constraint Validation : Time (s): cpu = 00:00:10 ; elapsed = 00:00:11 . Memory (MB): peak = 1552.609 ; gain = 704.266
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Loading Part and Timing Information
+---------------------------------------------------------------------------------
+Loading part: xc7z010clg400-1
+---------------------------------------------------------------------------------
+Finished Loading Part and Timing Information : Time (s): cpu = 00:00:10 ; elapsed = 00:00:11 . Memory (MB): peak = 1552.609 ; gain = 704.266
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Applying 'set_property' XDC Constraints
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished applying 'set_property' XDC Constraints : Time (s): cpu = 00:00:11 ; elapsed = 00:00:12 . Memory (MB): peak = 1552.609 ; gain = 704.266
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished RTL Optimization Phase 2 : Time (s): cpu = 00:00:11 ; elapsed = 00:00:12 . Memory (MB): peak = 1552.609 ; gain = 704.266
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start RTL Component Statistics 
+---------------------------------------------------------------------------------
+Detailed RTL Component Info : 
+---------------------------------------------------------------------------------
+Finished RTL Component Statistics 
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Part Resource Summary
+---------------------------------------------------------------------------------
+Part Resources:
+DSPs: 80 (col length:40)
+BRAMs: 120 (col length: RAMB18 40 RAMB36 20)
+---------------------------------------------------------------------------------
+Finished Part Resource Summary
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Cross Boundary and Area Optimization
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Cross Boundary and Area Optimization : Time (s): cpu = 00:00:12 ; elapsed = 00:00:13 . Memory (MB): peak = 1584.324 ; gain = 735.980
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Applying XDC Timing Constraints
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Applying XDC Timing Constraints : Time (s): cpu = 00:00:15 ; elapsed = 00:00:17 . Memory (MB): peak = 1755.680 ; gain = 907.336
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Timing Optimization
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Timing Optimization : Time (s): cpu = 00:00:15 ; elapsed = 00:00:17 . Memory (MB): peak = 1755.828 ; gain = 907.484
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Technology Mapping
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Technology Mapping : Time (s): cpu = 00:00:16 ; elapsed = 00:00:17 . Memory (MB): peak = 1765.938 ; gain = 917.594
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start IO Insertion
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Flattening Before IO Insertion
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Flattening Before IO Insertion
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Final Netlist Cleanup
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Final Netlist Cleanup
+---------------------------------------------------------------------------------
+CRITICAL WARNING: [Synth 8-4442] BlackBox module processing_system7_0 has unconnected pin Core0_nFIQ
+---------------------------------------------------------------------------------
+Finished IO Insertion : Time (s): cpu = 00:00:18 ; elapsed = 00:00:20 . Memory (MB): peak = 2040.777 ; gain = 1192.434
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Renaming Generated Instances
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Renaming Generated Instances : Time (s): cpu = 00:00:18 ; elapsed = 00:00:20 . Memory (MB): peak = 2040.777 ; gain = 1192.434
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Rebuilding User Hierarchy
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Rebuilding User Hierarchy : Time (s): cpu = 00:00:18 ; elapsed = 00:00:20 . Memory (MB): peak = 2040.777 ; gain = 1192.434
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Renaming Generated Ports
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Renaming Generated Ports : Time (s): cpu = 00:00:18 ; elapsed = 00:00:20 . Memory (MB): peak = 2040.777 ; gain = 1192.434
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Handling Custom Attributes
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Handling Custom Attributes : Time (s): cpu = 00:00:18 ; elapsed = 00:00:20 . Memory (MB): peak = 2040.777 ; gain = 1192.434
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Renaming Generated Nets
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Finished Renaming Generated Nets : Time (s): cpu = 00:00:18 ; elapsed = 00:00:20 . Memory (MB): peak = 2040.777 ; gain = 1192.434
+---------------------------------------------------------------------------------
+---------------------------------------------------------------------------------
+Start Writing Synthesis Report
+---------------------------------------------------------------------------------
+
+Report BlackBoxes: 
++------+------------------------------------+----------+
+|      |BlackBox name                       |Instances |
++------+------------------------------------+----------+
+|1     |ZynqQWithPwm_axi_smc_1              |         1|
+|2     |ZynqQWithPwm_processing_system7_0_0 |         1|
+|3     |ZynqQWithPwm_rst_ps7_0_50M_1        |         1|
+|4     |ZynqQWithPwm_scopeFg_ip_0_0         |         1|
++------+------------------------------------+----------+
+
+Report Cell Usage: 
++------+-----------------------------------------+------+
+|      |Cell                                     |Count |
++------+-----------------------------------------+------+
+|1     |ZynqQWithPwm_axi_smc_1_bbox              |     1|
+|2     |ZynqQWithPwm_processing_system7_0_0_bbox |     1|
+|3     |ZynqQWithPwm_rst_ps7_0_50M_1_bbox        |     1|
+|4     |ZynqQWithPwm_scopeFg_ip_0_0_bbox         |     1|
+|5     |IBUF                                     |    17|
+|6     |OBUF                                     |    10|
++------+-----------------------------------------+------+
+---------------------------------------------------------------------------------
+Finished Writing Synthesis Report : Time (s): cpu = 00:00:18 ; elapsed = 00:00:20 . Memory (MB): peak = 2040.777 ; gain = 1192.434
+---------------------------------------------------------------------------------
+Synthesis finished with 0 errors, 1 critical warnings and 0 warnings.
+Synthesis Optimization Runtime : Time (s): cpu = 00:00:12 ; elapsed = 00:00:18 . Memory (MB): peak = 2040.777 ; gain = 1192.434
+Synthesis Optimization Complete : Time (s): cpu = 00:00:18 ; elapsed = 00:00:20 . Memory (MB): peak = 2040.777 ; gain = 1192.434
+INFO: [Project 1-571] Translating synthesized netlist
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.001 . Memory (MB): peak = 2049.848 ; gain = 0.000
+INFO: [Project 1-570] Preparing netlist for logic optimization
+INFO: [Opt 31-138] Pushed 0 inverter(s) to 0 load pin(s).
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00 . Memory (MB): peak = 2053.531 ; gain = 0.000
+INFO: [Project 1-111] Unisim Transformation Summary:
+No Unisim elements were transformed.
+
+Synth Design complete | Checksum: 63ae56a2
+INFO: [Common 17-83] Releasing license: Vivado_Synthesis
+33 Infos, 3 Warnings, 3 Critical Warnings and 0 Errors encountered.
+synth_design completed successfully
+synth_design: Time (s): cpu = 00:00:22 ; elapsed = 00:00:25 . Memory (MB): peak = 2053.531 ; gain = 1425.242
+INFO: [runtcl-6] Synthesis results are not added to the cache due to CRITICAL_WARNING
+Write ShapeDB Complete: Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.001 . Memory (MB): peak = 2053.531 ; gain = 0.000
+INFO: [Common 17-1381] The checkpoint 'C:/Users/maitr/Documents/EENG484/lab06/lab06.runs/synth_1/ZynqQWithPwm_wrapper.dcp' has been generated.
+INFO: [Vivado 12-24828] Executing command : report_utilization -file ZynqQWithPwm_wrapper_utilization_synth.rpt -pb ZynqQWithPwm_wrapper_utilization_synth.pb
+INFO: [Common 17-206] Exiting Vivado at Tue Dec  8 21:02:05 2026...

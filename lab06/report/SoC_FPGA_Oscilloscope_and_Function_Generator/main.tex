@@ -1,0 +1,705 @@
+\documentclass[conference]{IEEEtran}
+
+% SoC FPGA Oscilloscope and Function Generator
+% Build with pdflatex (run twice so the cross-references resolve).
+% All figures are in the figures/ folder next to this file.
+
+\usepackage[T1]{fontenc}
+\renewcommand{\ttdefault}{lmtt}
+\usepackage{cite}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{fancyvrb}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figures/}}
+
+\definecolor{codegreen}{rgb}{0.10,0.42,0.18}
+\definecolor{codeblue}{rgb}{0.05,0.28,0.60}
+\definecolor{codegrey}{rgb}{0.45,0.45,0.45}
+\lstset{
+  language=VHDL,
+  basicstyle=\ttfamily\fontsize{6.2}{7.2}\selectfont,
+  keywordstyle=\color{codeblue}\bfseries,
+  commentstyle=\color{codegreen},
+  numbers=left, numberstyle=\tiny\color{codegrey}, numbersep=4pt, xleftmargin=10pt,
+  frame=single, rulecolor=\color{codegrey!60}, framesep=2pt,
+  breaklines=true, breakatwhitespace=true,
+  columns=fullflexible, keepspaces=true, showstringspaces=false,
+  captionpos=t, abovecaptionskip=2pt
+}
+\renewcommand{\lstlistingname}{Listing}
+
+% Terminal output: small monospaced text in a thin frame
+\DefineVerbatimEnvironment{Terminal}{Verbatim}{fontsize=\fontsize{6.3}{7.3}\selectfont, frame=single, rulecolor=\color{codegrey!60}, framesep=3pt}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\setlength{\emergencystretch}{1.5em}
+
+\begin{document}
+
+\title{SoC FPGA Oscilloscope and Function Generator}
+
+\author{\IEEEauthorblockN{Raphael Dickinson}
+\IEEEauthorblockA{\textit{Department of Electrical Engineering}\\
+\textit{Colorado School of Mines}\\
+Golden, CO, USA}}
+
+\maketitle
+
+\begin{abstract}
+This report describes a two-channel digital oscilloscope and a two-channel function generator implemented on a Xilinx Zynq-7010 system on chip (SoC). The programmable logic (PL) contains a single custom AXI4-Lite peripheral that samples two analog channels with an AD7606 analog-to-digital converter, displays both waveforms on an HDMI monitor, measures the frequency and peak-to-peak voltage of each channel, stores up to 16,384 sample pairs in block RAM, and synthesizes sine or sinc waveforms with a frequency resolution of exactly 1~Hz. The ARM Cortex-A9 processing system (PS) controls the peripheral through a serial terminal that provides function generator control with linear frequency sweeps, oscilloscope control, a continuously updated measurement display, and a 16,384-point fast Fourier transform (FFT). The design meets timing in every clock domain with a worst-case setup slack of 2.031~ns and uses 10.7\% of the lookup tables and 28.3\% of the block RAM on the device.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Zynq, FPGA, AXI4-Lite, direct digital synthesis, oscilloscope, FFT, VHDL
+\end{IEEEkeywords}
+
+% ===========================================================================
+\section{Introduction}
+% ===========================================================================
+
+The Zynq-7000 family places a dual-core ARM Cortex-A9 processing system (PS) and Artix-7 class programmable logic (PL) on a single die~\cite{ug585}. This arrangement allows signal acquisition and waveform generation, which require cycle-level timing, to be implemented in hardware, while configuration, sequencing, and analysis are handled in software. This report describes a two-channel oscilloscope and a two-channel function generator built on this platform for EENG~484 Advanced Digital Design~\cite{eeng484}.
+
+Earlier laboratory work in the course produced two separate designs: an oscilloscope that sampled an AD7606 analog-to-digital converter (ADC) and drew the waveforms on an HDMI display, with its mode and trigger set by push buttons, and a pulse-width modulation (PWM) peripheral controlled by the PS over an AXI4-Lite bus. The present design merges both into a single custom AXI4-Lite peripheral, \code{scopeFg\_ip}, and moves all user control to a serial terminal running on the PS.
+
+The requirements were as follows. Each function generator channel must produce a sine or sinc waveform at a fixed frequency or over a repeating linear frequency sweep, and must output 0~V when disabled. The oscilloscope must support trigger and forced modes, with the trigger level, trigger channel, and sample rate set by software. The system must report the frequency and peak-to-peak voltage of each input. Two features were added beyond these requirements: a measurement display that updates once per second, and a spectrum analysis mode based on a 16,384-point FFT computed on the PS.
+
+Section~\ref{sec:arch} describes the system architecture, and Section~\ref{sec:pl} describes the PL design. Section~\ref{sec:fsm} explains the state machine that controls the ADC. Section~\ref{sec:ps} describes the PS software, Section~\ref{sec:verif} presents the verification results, and Section~\ref{sec:concl} concludes the report.
+
+% ===========================================================================
+\section{System Architecture}
+\label{sec:arch}
+% ===========================================================================
+
+\subsection{Hardware Platform}
+
+The design targets the ALINX AX7010 development board, which carries an XC7Z010-1CLG400 device~\cite{ax7010}. An AN706 module on expansion header J10 provides the AD7606, an eight-channel, 16-bit, simultaneous-sampling ADC operated with a $\pm5$~V input range~\cite{ad7606}; channels~1 and~2 are used. The two PWM outputs leave the board on header J11 (pins 3 and 4) and drive external RC low-pass filters that reconstruct the analog waveforms. A monitor is connected to the on-board HDMI port, and the PS communicates with a host computer through the USB-UART bridge on the board.
+
+\subsection{Block Design}
+
+Fig.~\ref{fig:bd} shows the Vivado block design. The PS master port M\_AXI\_GP0 connects through an AXI SmartConnect to the slave interface of \code{scopeFg\_ip}, which occupies a 4~KB region at base address \code{0x4000\_0000}. The 50~MHz fabric clock FCLK\_CLK0 drives the interconnect and the entire peripheral, and a processor system reset block provides the synchronized active-low reset. The fourteen user ports of the peripheral are made external and assigned to package pins in the constraints file (Table~\ref{tab:pins}).
+
+On the PS side, UART1 is routed to MIO pins 48 and 49 and operates at 115,200 baud with eight data bits, no parity, and one stop bit. Triple timer counter~0 (TTC0) generates a 1~kHz interrupt that serves as the time base for frequency sweeps and software timeouts.
+
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=\textwidth]{pl_block_diagram.pdf}
+  \caption{Vivado block design. The PS reaches \code{scopeFg\_ip\_0} through M\_AXI\_GP0 and an AXI SmartConnect. FCLK\_CLK0 (50~MHz) clocks the bus and the peripheral. The fourteen user ports of the peripheral are external and pinned in \code{scopeFg.xdc}.}
+  \label{fig:bd}
+\end{figure*}
+
+\subsection{Hardware and Software Partition}
+
+Functions were placed in the PL when they act on every sample or require cycle-level timing: ADC control, video generation, waveform synthesis, measurement, and sample capture. Functions that operate at human time scales or require floating-point arithmetic were placed in the PS: the user interface, the frequency sweeps, and the FFT. All communication between the two passes through the 20 memory-mapped registers described in Section~\ref{sec:regs}.
+
+% ===========================================================================
+\section{Programmable Logic Design}
+\label{sec:pl}
+% ===========================================================================
+
+\subsection{Peripheral Structure}
+
+The peripheral consists of a top-level wrapper, \code{scopeFg\_ip}, and the AXI slave module \code{scopeFg\_ip\_slave\_lite\_\allowbreak{}v1\_0\_S00\_AXI}, which contains the register file and all application logic. Fig.~\ref{fig:schematic} shows the contents of the slave module. It instantiates seven components: the oscilloscope (\code{acquireToHDMI}), two function generator channels (\code{fgChannel}), two measurement units (\code{signalMeasure}), the capture buffer (\code{sampleCapture}), and the event flag register (\code{flagRegister}). The oscilloscope in turn contains a clocking wizard and the HDMI transmitter. A small amount of glue logic generates the oscilloscope reset, converts the single-capture register bit into a request, selects the trigger level, and divides the bus clock into the 1~s measurement gate. The wrapper only passes the ports through. Table~\ref{tab:pins} lists the ports that leave the device.
+
+\begin{table}[!t]
+  \centering
+  \caption{Peripheral Ports Routed to Package Pins}
+  \label{tab:pins}
+  \footnotesize
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabularx}{\columnwidth}{@{}l c l X@{}}
+    \toprule
+    Port & Dir. & Pins & Function \\
+    \midrule
+    \code{an7606data[15:0]} & in  & U15 \ldots{} T12 & ADC data bus \\
+    \code{an7606busy}       & in  & W15 & conversion in progress \\
+    \code{an7606convst}     & out & R14 & conversion start \\
+    \code{an7606cs}         & out & V15 & chip select \\
+    \code{an7606rd}         & out & Y17 & read strobe \\
+    \code{an7606reset}      & out & Y16 & ADC reset \\
+    \code{an7606od[2:0]}    & out & W18, W19, P14 & oversampling, held at 000 \\
+    \code{tmdsDataP/N[2:0]} & out & V20, T20, N20 & HDMI data (TMDS\_33) \\
+    \code{tmdsClkP/N}       & out & N18 & HDMI clock \\
+    \code{hdmiOen}          & out & V16 & HDMI output enable \\
+    \code{pwm1}             & out & F17 (J11-3) & channel 1 PWM \\
+    \code{pwm2}             & out & F16 (J11-4) & channel 2 PWM \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Oscilloscope}
+
+The oscilloscope reuses the datapath and control unit from the earlier laboratory. The datapath holds the AD7606 interface registers, two 1,000-sample display buffers in block RAM, the trigger comparators, and the counters used by the state machine for timing. The video path reads the display buffers and draws a $1000 \times 600$ pixel scope face with a grid, trigger markers, and both traces on a $1280 \times 720$ display, using a 74.25~MHz pixel clock and a 371.25~MHz serializer clock.
+
+Three changes were made for this design. First, forced mode no longer halts sampling. The ADC continues to convert and the samples continue to reach the trigger registers, the measurement units, and the capture buffer; the display buffers are filled only when the PS requests a single capture. Second, the sample spacing was made exact. In the earlier version, the actual period was two clock cycles longer than the rate constant (302 cycles, or 165.6~kS/s at the fastest rate), and the trigger and memory-full paths added one to three further cycles to a single interval. The cause and the correction are described in Section~\ref{sec:fsm}. Third, the datapath now outputs the newest channel~1 and channel~2 samples with a one-cycle valid strobe, and the top level signals each completed display capture. Table~\ref{tab:rates} lists the four sample rates.
+
+\begin{table}[!t]
+  \centering
+  \caption{Oscilloscope Sample Rates}
+  \label{tab:rates}
+  \footnotesize
+  \begin{tabular}{@{}c r r r r@{}}
+    \toprule
+    Select & Clocks & Rate & Period & Screen (1000 samples) \\
+    \midrule
+    00 & 300  & 166.7~kS/s & 6~$\mu$s  & 6~ms \\
+    01 & 600  & 83.3~kS/s  & 12~$\mu$s & 12~ms \\
+    10 & 1200 & 41.7~kS/s  & 24~$\mu$s & 24~ms \\
+    11 & 2400 & 20.8~kS/s  & 48~$\mu$s & 48~ms \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Function Generator}
+
+Each function generator channel consists of a phase accumulator, two 64-entry waveform tables, and the PWM generator from the earlier laboratory. The frequency register holds the desired output frequency $F$ in hertz. On every 50~MHz clock edge the accumulator adds $F$; when the sum reaches 781,250 it wraps and the table index advances by one entry. Because $64 \times 781{,}250 = 50{,}000{,}000$, one pass through the table takes exactly $1/F$ seconds:
+\begin{equation}
+  f_{\text{out}} = \frac{F \, f_{\text{clk}}}{64 \times 781{,}250} = F~\text{Hz}.
+  \label{eq:dds}
+\end{equation}
+The resolution is therefore exactly 1~Hz, and the frequency is entered in decimal without conversion. In simulation, a setting of 1000~Hz produced a period of exactly 50,000 clock cycles, and a setting of 12,345~Hz averaged 12,345.0008~Hz.
+
+The table output is the PWM duty cycle out of 256. The PWM counter runs at 50~MHz, so the PWM period is 5.12~$\mu$s (195.3~kHz), and the external RC filter recovers the average value, $3.3~\text{V} \times \text{duty}/256$. Fig.~\ref{fig:luts} shows both tables. The sine is centered on a duty of 128, so the filtered sine is centered near 1.65~V and swings toward 0 and 3.3~V; the midpoint measured on the bench was approximately 1.8~V. Because the output pin cannot drive below 0~V, a ground-referenced waveform requires a series coupling capacitor after the filter or AC coupling at the oscilloscope. The sinc table spans its full range from the most negative lobe (duty 0) to the peak (duty 255), which places the zero level of the sinc at a duty of 45, or approximately 0.58~V. A disabled channel holds a duty of 0, which produces 0~V DC as required. Above 3,051~Hz (195.3~kHz/64), the table index advances by more than one entry per PWM period, so the output contains fewer than 64 distinct levels per cycle.
+
+\begin{figure}[!t]
+  \centering
+  \includegraphics[width=\columnwidth]{lut_tables.pdf}
+  \caption{Sine and sinc waveform tables. The left axis is the PWM duty cycle and the right axis is the filtered output voltage. The dashed lines mark the sine midpoint (duty 128, 1.65~V) and the sinc zero level (duty 45, 0.58~V).}
+  \label{fig:luts}
+\end{figure}
+
+During testing, the sinc on channel~2 appeared slightly asymmetric. The digital output is symmetric: the sinc table is mirror-symmetric about entry 32, and a model of the accumulator and PWM shows the averaged output is symmetric to within one PWM period, or about 2--3\% of the peak-to-peak value. A first-order RC filter, however, delays the higher harmonics of the sinc more than the fundamental, which skews the waveform once its frequency approaches a few tenths of the filter cutoff (Fig.~\ref{fig:rc}). With a 2~kHz cutoff, the modeled asymmetry is approximately 14\% of the peak-to-peak value at 1~kHz and 42\% at 3~kHz; with a 10~kHz cutoff it falls to approximately 2\% and 7\%. A difference between the two channels therefore indicates different filter components. Raising the channel~2 cutoff to match channel~1, or using a second-order filter with a higher cutoff, removes most of the effect.
+
+\begin{figure}[!t]
+  \centering
+  \includegraphics[width=\columnwidth]{sinc_rc_filter.pdf}
+  \caption{Modeled effect of a single RC stage on one period of a 1~kHz sinc. As the cutoff frequency decreases, the main lobe is delayed and broadened unevenly, and the waveform leans to the right.}
+  \label{fig:rc}
+\end{figure}
+
+\subsection{Measurement and Capture}
+
+Two \code{signalMeasure} units, one per channel, operate over a 1~s gate derived from a 50,000,000-cycle counter. Each unit tracks the largest and smallest sample in the gate and, at the end of the gate, outputs the maximum, minimum, and peak-to-peak values before starting over. For frequency, the unit counts rising crossings of the midpoint level from the previous gate, with hysteresis of one eighth of the previous peak-to-peak value and a minimum of 128 counts (approximately 20~mV). With a 1~s gate, the count equals the frequency in hertz. The method requires approximately four samples per period, so the upper limit is about 40~kHz at 166.7~kS/s and 5~kHz at 20.8~kS/s. The count assumes a waveform with one rising crossing per period; a sinc has several lobes per period, so its count does not equal its repetition rate.
+
+The \code{sampleCapture} unit is a circular buffer of 16,384 channel pairs in block RAM (16 RAMB36 tiles). While its hold input is low, it always contains the most recent samples. When the PS asserts hold, the buffer stops once it contains 16,384 pairs taken since the last release and raises a done signal. The PS then reads any entry by writing its index and reading the data register, with index 0 referring to the oldest pair.
+
+The \code{flagRegister} unit converts one-cycle events into bits that the PS can poll: capture done, new sample, new display capture, new measurement, and sample overrun. The hardware sets a flag, and the PS clears it by writing a 1 and then a 0 to the corresponding bit of the flag control register.
+
+\subsection{Register Interface}
+\label{sec:regs}
+
+The peripheral is an AXI4-Lite slave~\cite{axi} with a 7-bit address (32 register slots), of which 20 are used (Table~\ref{tab:regs}). The bus handshake logic is the Xilinx template. Offsets \code{0x00} through \code{0x1C} are written by the PS; the remaining registers are read-only views of the hardware. Bit~31 of SCOPE\_CTRL provides a software reset: the internal reset is the AND of the bus reset and this bit, which holds the ADC state machine, the clocking wizard, and the HDMI output in reset while the bus and the function generator continue to run.
+
+\begin{table*}[!t]
+  \centering
+  \caption{Register Map (Base Address \code{0x4000\_0000}). ADC Values Are Signed Counts, 6553.6 per Volt.}
+  \label{tab:regs}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{@{}l l c X@{}}
+    \toprule
+    Offset & Name & Access & Bit fields \\
+    \midrule
+    \code{0x00} & SCOPE\_CTRL & R/W & 0 ch1 trace on; 1 ch2 trace on; 2 forced mode; 3 single capture (rising edge); 5:4 sample rate; 6 trigger on ch2; 7 trigger level forced to 0~V; 31 scope run. Reset value \code{0x80000003}. \\
+    \code{0x04} & TRIGGER\_LEVEL & R/W & 15:0 trigger level, signed counts \\
+    \code{0x08} & FG1\_CTRL & R/W & 0 enable; 1 sinc (0 selects sine) \\
+    \code{0x0C} & FG1\_FREQ & R/W & 19:0 output frequency in hertz \\
+    \code{0x10} & FG2\_CTRL & R/W & same fields as FG1\_CTRL \\
+    \code{0x14} & FG2\_FREQ & R/W & same fields as FG1\_FREQ \\
+    \code{0x18} & FLAG\_CTRL & R/W & 7:0 flag clear; 8 capture hold \\
+    \code{0x1C} & CAPTURE\_INDEX & R/W & 13:0 capture buffer entry to read (0 is the oldest) \\
+    \code{0x20} & FLAGS & R & 0 capture done; 1 new sample; 2 new display capture; 3 new measurement; 4 overrun \\
+    \code{0x24} & CAPTURE\_DATA & R & 31:16 ch2, 15:0 ch1, entry selected by CAPTURE\_INDEX \\
+    \code{0x28} & LIVE\_SAMPLE & R & 31:16 ch2, 15:0 ch1, newest pair \\
+    \code{0x2C} & CH1\_PP & R & 16:0 ch1 peak-to-peak over the last 1~s gate \\
+    \code{0x30} & CH2\_PP & R & 16:0 ch2 peak-to-peak \\
+    \code{0x34} & CH1\_FREQ & R & 23:0 ch1 frequency in hertz \\
+    \code{0x38} & CH2\_FREQ & R & 23:0 ch2 frequency in hertz \\
+    \code{0x3C} & STATUS & R & 9:0 state machine status word; 30:16 number of pairs held in the capture buffer \\
+    \code{0x40} & CH1\_MAXMIN & R & 31:16 ch1 maximum, 15:0 ch1 minimum over the last gate \\
+    \code{0x44} & CH2\_MAXMIN & R & 31:16 ch2 maximum, 15:0 ch2 minimum \\
+    \code{0x48} & CAPTURE\_LENGTH & R & capture buffer length (16,384) \\
+    \code{0x4C} & VERSION & R & \code{0x00060002} (hardware revision 2) \\
+    \bottomrule
+  \end{tabularx}
+\end{table*}
+
+\subsection{Clocking, Constraints, and Implementation}
+
+FCLK\_CLK0 at 50~MHz clocks the bus and all application logic, so every time base in the design (the accumulator, the sample rates, and the measurement gate) is derived from it. Inside the oscilloscope, a clocking wizard configured without an input buffer, because its input is already on a global clock network, generates the 74.25~MHz pixel clock and the 371.25~MHz serializer clock. The constraints file assigns the fourteen ports and declares \code{clk\_fpga\_0} asynchronous to the video clocks. The only signals that cross between the two domains are the display buffers, which are dual-clock by construction, and three register fields that change only on user input. Table~\ref{tab:impl} summarizes the implementation results. The worst-case setup slack occurs in the 74.25~MHz pixel clock domain; the 50~MHz domain has 10.155~ns of slack.
+
+\begin{table}[!t]
+  \centering
+  \caption{Implementation Results (XC7Z010-1CLG400, Vivado 2026.1)}
+  \label{tab:impl}
+  \footnotesize
+  \begin{tabular}{@{}l r r@{}}
+    \toprule
+    Resource or check & Used & Available or result \\
+    \midrule
+    Slice LUTs & 1,882 & 17,600 (10.7\%) \\
+    Slice registers & 1,610 & 35,200 (4.6\%) \\
+    Block RAM tiles & 17 & 60 (28.3\%) \\
+    DSP slices & 3 & 80 (3.8\%) \\
+    Bonded IOBs & 35 & 100 (35.0\%) \\
+    MMCM & 1 & 2 (50.0\%) \\
+    Worst setup slack & & +2.031~ns \\
+    Worst hold slack & & +0.044~ns \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure*}[p]
+  \centering
+  \rotatebox{90}{%
+  \begin{minipage}{0.95\textheight}
+    \centering
+    \includegraphics[width=\linewidth]{scopeFg_schematic.pdf}
+    \caption{Logic inside \code{scopeFg\_ip\_slave\_lite\_\allowbreak{}v1\_0\_S00\_AXI}: the AXI register block, the glue logic (oscilloscope reset, single-capture edge detection, trigger-level selection, and the 1~s gate counter), and the seven components. Signals written by the PS are green, signals read by the PS through the read multiplexer are blue, and signals that leave the device are orange.}
+    \label{fig:schematic}
+  \end{minipage}}
+\end{figure*}
+
+% ===========================================================================
+\section{Acquisition State Machine}
+\label{sec:fsm}
+% ===========================================================================
+
+The acquisition state machine, implemented in \code{acquireToHDMI\_fsm}, sequences the AD7606 conversions and determines where each sample is stored. It is a Moore machine with 21 states, shown in Fig.~\ref{fig:fsm}. The design follows the control unit and datapath separation used throughout the course. The state process (Listing~\ref{lst:fsm}) computes the next state from a 10-bit status word supplied by the datapath and the register interface. The output process (Listing~\ref{lst:out}) assigns a 22-bit control word to each state. The control word sets the AD7606 pin levels (CONVST, RD, CS, and RESET), the write enables for the trigger registers and display buffers, the set and clear inputs of the store flag, and a two-bit command (hold, load, increment, or reset) for each datapath counter. The control word values were generated from a spreadsheet so that the outputs of every state can be reviewed in a single table.
+
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=\textwidth]{fsm_diagram.pdf}
+  \caption{Acquisition state machine (the \code{\_STATE} suffix is omitted). Initialization states are blue, store-flag and mode states are tan, conversion states are green, and readout states are purple. States with a wait condition remain in place until the condition on their outgoing edge is met. The numbered edges leaving \code{READ\_HIGH\_CH2} are evaluated in the order shown.}
+  \label{fig:fsm}
+\end{figure*}
+
+The states form four groups:
+\begin{itemize}
+  \item \textit{Initialization.} After reset, \code{LONG\_DELAY} waits for the AD7606 to power up, and \code{RESET\_AD7606} holds the ADC reset pin high for 16 clock cycles.
+  \item \textit{Conversion.} \code{WAIT\_FOR\_NEXT\_\allowbreak{}SAMPLE\_INTERVAL} waits for the sample timer. \code{BEGIN\_CONVERSION} restarts the timer, \code{ASSERT\_CONV} holds CONVST low for 16 cycles, and the two \code{WHILE\_BUSY} states wait for the BUSY output to rise and then fall.
+  \item \textit{Readout.} Channel~1 and then channel~2 are read with RD held low for 16 cycles each. Depending on the store flag, each sample is written either to its display buffer (\code{WRITE\_BRAM}) or to the trigger registers (\code{WRITE\_TRIGGER}).
+  \item \textit{Decision.} On leaving \code{READ\_HIGH\_CH2}, the machine selects the purpose of the next sample in priority order: (1) the display buffer is full, (2) the buffer is still filling, (3) forced mode is selected, (4) a trigger crossing was detected, or (5) no trigger has been found. The store flag is set or cleared as required, and the machine returns to \code{WAIT\_FOR\_NEXT\_\allowbreak{}SAMPLE\_INTERVAL}.
+\end{itemize}
+
+Two changes were made relative to the earlier laboratory. Previously, the decision was made after the sample timer expired, so the trigger and memory-full paths added one to three cycles to a single sample interval. The decision now occurs at the end of the readout, and the sample timer continues to run through the decision and flag states, so the next conversion always begins exactly one sample period after the previous one. The rate constants are set two cycles below the nominal period to account for the cycles spent comparing and restarting the timer. In addition, \code{WAIT\_FORCED} no longer waits for a button press. It starts a display capture only when the PS has requested one, and otherwise passes directly to \code{CLEAR\_STORE\_FLAG} so that sampling continues in forced mode.
+
+\begin{lstlisting}[caption={State process of \code{acquireToHDMI\_fsm}.},label={lst:fsm}]
+state_proces: process(clk)
+begin
+  if (rising_edge(clk)) then
+    if (resetn = '0') then
+      state <= RESET_STATE;
+    else
+      case state is
+        when RESET_STATE =>
+            state <= LONG_DELAY_STATE;
+
+        -- Give the AD7606 time to power up
+        when LONG_DELAY_STATE =>
+          if (LONG_DELAY_DONE_SW = '1') then
+            state <= RESET_AD7606_STATE;
+          end if;
+
+        -- RESET pin high for 16 clocks
+        when RESET_AD7606_STATE =>
+          if (SHORT_DELAY_DONE_SW = '1') then
+            if (FORCED_MODE_SW = '1') then
+              state <= WAIT_FORCED_STATE;
+            else
+              state <= CLEAR_STORE_FLAG_STATE;
+            end if;
+          end if;
+
+        -- Forced mode: fill the display BRAMs only on a
+        -- single-capture request; otherwise keep sampling
+        -- for the trigger registers.
+        when WAIT_FORCED_STATE =>
+          if (FORCED_MODE_SW = '1' and
+              SINGLE_FORCED_TRIGGER_SW = '1') then
+            state <= SET_STORE_FLAG_STATE;
+          else
+            state <= CLEAR_STORE_FLAG_STATE;
+          end if;
+
+        -- Both flag states also reset the BRAM write address
+        when SET_STORE_FLAG_STATE =>
+          state <= WAIT_FOR_NEXT_SAMPLE_INTERVAL_STATE;
+
+        when CLEAR_STORE_FLAG_STATE =>
+          state <= WAIT_FOR_NEXT_SAMPLE_INTERVAL_STATE;
+
+        -- Start of a sample interval
+        when BEGIN_CONVERSION_STATE =>
+          state <= ASSERT_CONV_STATE;
+
+        -- CONVST low for 16 clocks
+        when ASSERT_CONV_STATE =>
+          if (SHORT_DELAY_DONE_SW = '1') then
+            state <= WHILE_BUSY0_STATE;
+          end if;
+
+        -- Wait for BUSY to go high ...
+        when WHILE_BUSY0_STATE =>
+          if (AD7606_BUSY_SW = '1') then
+            state <= WHILE_BUSY1_STATE;
+          end if;
+
+        -- ... and then low again (conversion done)
+        when WHILE_BUSY1_STATE =>
+          if (AD7606_BUSY_SW = '0') then
+            state <= READ_LOW_CH1_STATE;
+          end if;
+
+        -- Channel 1
+        when READ_LOW_CH1_STATE =>
+          if (SHORT_DELAY_DONE_SW = '1') then
+            if (STORE_INTO_BRAM_SW = '1') then
+              state <= WRITE_BRAM_CH1_STATE;
+            else
+              state <= WRITE_TRIGGER_CH1_STATE;
+            end if;
+          end if;
+
+        when WRITE_TRIGGER_CH1_STATE =>
+          state <= READ_HIGH_CH1_STATE;
+
+        when WRITE_BRAM_CH1_STATE =>
+          state <= READ_HIGH_CH1_STATE;
+
+        when READ_HIGH_CH1_STATE =>
+          if (SHORT_DELAY_DONE_SW = '1') then
+            state <= RESET_SHORT_STATE;
+          end if;
+
+        when RESET_SHORT_STATE =>
+          state <= READ_LOW_CH2_STATE;
+
+        -- Channel 2
+        when READ_LOW_CH2_STATE =>
+          if (SHORT_DELAY_DONE_SW = '1') then
+            if (STORE_INTO_BRAM_SW = '1') then
+              state <= WRITE_BRAM_CH2_STATE;
+            else
+              state <= WRITE_TRIGGER_CH2_STATE;
+            end if;
+          end if;
+
+        when WRITE_TRIGGER_CH2_STATE =>
+          state <= READ_HIGH_CH2_STATE;
+
+        when WRITE_BRAM_CH2_STATE =>
+          state <= READ_HIGH_CH2_STATE;
+
+        -- Readout done: choose what the next sample is for,
+        -- in priority order; the sample timer keeps running.
+        when READ_HIGH_CH2_STATE =>
+          if (MEMORY_FULL_SW = '1') then        -- (1) full
+            state <= BRAM_FULL_STATE;
+          elsif (STORE_INTO_BRAM_SW = '1') then -- (2) filling
+            state <= WAIT_FOR_NEXT_SAMPLE_INTERVAL_STATE;
+          elsif (FORCED_MODE_SW = '1') then     -- (3) forced
+            state <= WAIT_FORCED_STATE;
+          elsif (CH1_TRIGGER_SW = '1') then     -- (4) trigger
+            state <= SET_STORE_FLAG_STATE;
+          else                                  -- (5) no trigger
+            state <= WAIT_FOR_NEXT_SAMPLE_INTERVAL_STATE;
+          end if;
+
+        -- Wait for the sample timer, then start the next sample
+        when WAIT_FOR_NEXT_SAMPLE_INTERVAL_STATE =>
+          if (SAMPLE_INTERVAL_SW = '1') then
+            state <= BEGIN_CONVERSION_STATE;
+          end if;
+
+        when BRAM_FULL_STATE =>
+          if (FORCED_MODE_SW = '1') then
+            state <= WAIT_FORCED_STATE;
+          else
+            state <= CLEAR_STORE_FLAG_STATE;
+          end if;
+
+      end case;
+    end if;
+  end if;
+end process;
+\end{lstlisting}
+
+\begin{figure*}[!t]
+\begin{lstlisting}[caption={Output process of \code{acquireToHDMI\_fsm}. Each state drives one 22-bit control word, most significant bit first.},label={lst:out},basicstyle=\ttfamily\fontsize{6.3}{7.2}\selectfont]
+output_process: process (state)
+begin
+  case state is
+          when RESET_STATE => cw <= '0'&'0'&'0'&'0'&'0'&'0'&'0'&'0'&'1'&'1'&'1'&'0'&"11"&"11"&"00"&"11"&"11";
+          when LONG_DELAY_STATE => cw <= '0'&'0'&'0'&'0'&'0'&'0'&'0'&'0'&'1'&'1'&'1'&'0'&"00"&"00"&"00"&"10"&"00";
+          when RESET_AD7606_STATE => cw <= '0'&'0'&'0'&'0'&'0'&'0'&'0'&'0'&'1'&'1'&'1'&'1'&"00"&"00"&"00"&"00"&"10";
+          when WAIT_FORCED_STATE => cw <= '0'&'0'&'0'&'0'&'0'&'0'&'0'&'0'&'1'&'1'&'1'&'0'&"00"&"10"&"00"&"00"&"00";
+          when SET_STORE_FLAG_STATE => cw <= '0'&'1'&'0'&'0'&'0'&'0'&'0'&'0'&'1'&'1'&'1'&'0'&"11"&"10"&"00"&"00"&"00";
+          when CLEAR_STORE_FLAG_STATE => cw <= '1'&'0'&'0'&'0'&'0'&'0'&'0'&'0'&'1'&'1'&'1'&'0'&"11"&"10"&"00"&"00"&"00";
+          when BEGIN_CONVERSION_STATE => cw <= '0'&'0'&'0'&'0'&'1'&'1'&'0'&'0'&'1'&'1'&'1'&'0'&"00"&"11"&"00"&"00"&"11";
+          when ASSERT_CONV_STATE => cw <= '0'&'0'&'0'&'0'&'1'&'0'&'0'&'0'&'0'&'1'&'1'&'0'&"00"&"10"&"00"&"00"&"10";
+          when WHILE_BUSY0_STATE => cw <= '0'&'0'&'0'&'0'&'1'&'0'&'0'&'0'&'1'&'1'&'1'&'0'&"00"&"10"&"00"&"00"&"11";
+          when WHILE_BUSY1_STATE => cw <= '0'&'0'&'0'&'0'&'1'&'0'&'0'&'0'&'1'&'1'&'1'&'0'&"00"&"10"&"00"&"00"&"11";
+          when READ_LOW_CH1_STATE => cw <= '0'&'0'&'0'&'0'&'1'&'0'&'0'&'0'&'1'&'0'&'0'&'0'&"00"&"10"&"00"&"00"&"10";
+          when WRITE_TRIGGER_CH1_STATE => cw <= '0'&'0'&'0'&'1'&'1'&'0'&'0'&'0'&'1'&'0'&'0'&'0'&"00"&"10"&"00"&"00"&"11";
+          when WRITE_BRAM_CH1_STATE => cw <= '0'&'0'&'0'&'0'&'1'&'0'&'0'&'1'&'1'&'0'&'0'&'0'&"00"&"10"&"00"&"00"&"11";
+          when READ_HIGH_CH1_STATE => cw <= '0'&'0'&'0'&'0'&'1'&'0'&'0'&'0'&'1'&'1'&'0'&'0'&"00"&"10"&"00"&"00"&"10";
+          when RESET_SHORT_STATE => cw <= '0'&'0'&'0'&'0'&'1'&'0'&'0'&'0'&'1'&'1'&'0'&'0'&"00"&"10"&"00"&"00"&"11";
+          when READ_LOW_CH2_STATE => cw <= '0'&'0'&'0'&'0'&'1'&'0'&'0'&'0'&'1'&'0'&'0'&'0'&"00"&"10"&"00"&"00"&"10";
+          when WRITE_TRIGGER_CH2_STATE => cw <= '0'&'0'&'1'&'0'&'1'&'0'&'0'&'0'&'1'&'0'&'0'&'0'&"00"&"10"&"00"&"00"&"11";
+          when WRITE_BRAM_CH2_STATE => cw <= '0'&'0'&'0'&'0'&'1'&'0'&'1'&'0'&'1'&'0'&'0'&'0'&"10"&"10"&"00"&"00"&"11";
+          when READ_HIGH_CH2_STATE => cw <= '0'&'0'&'0'&'0'&'1'&'0'&'0'&'0'&'1'&'1'&'0'&'0'&"00"&"10"&"00"&"00"&"00";
+          when WAIT_FOR_NEXT_SAMPLE_INTERVAL_STATE => cw <= '0'&'0'&'0'&'0'&'0'&'0'&'0'&'0'&'1'&'1'&'0'&'0'&"00"&"10"&"00"&"00"&"00";
+          when BRAM_FULL_STATE => cw <= '0'&'0'&'0'&'0'&'0'&'0'&'0'&'0'&'1'&'1'&'1'&'0'&"00"&"10"&"00"&"00"&"00";
+  end case;
+end process;
+\end{lstlisting}
+\end{figure*}
+
+% ===========================================================================
+\section{Processing System Software}
+\label{sec:ps}
+% ===========================================================================
+
+\subsection{Terminal Interface}
+
+The software runs without an operating system and is written in C as a single source file, \code{helloworld.c}. The user interface is a menu on UART1, viewed on the host in PuTTY. The main menu (Fig.~\ref{fig:mainmenu}) leads to five submenus (Fig.~\ref{fig:submenus}). Inside a submenu, \code{?} lists the available keys, and \code{q} or Esc returns to the main menu. Commands that require a value print a prompt and read a decimal number, with Backspace supported for editing and Esc to cancel. At start-up, the software reads the VERSION and CAPTURE\_LENGTH registers and prints a warning if the loaded bitstream is older than the software expects.
+
+\begin{figure}[!t]
+\begin{Terminal}
+=== EENG 484 Lab 6: oscilloscope + function generator ===
+1  Function generator           4  FFT
+2  Oscilloscope                 5  Debug
+3  Live measurements (frequency, Vpp, Vmax, Vmin, updating)
+s  show all settings            c  clear screen
+?  this menu
+lab6>
+\end{Terminal}
+  \caption{Main menu.}
+  \label{fig:mainmenu}
+\end{figure}
+
+\begin{figure*}[!t]
+  \centering
+  \begin{minipage}[t]{0.49\textwidth}
+\begin{Terminal}
+FG1* off   sine  fixed 1000 Hz  sweep 100 -> 2000 Hz in 5000 ms
+FG2  off   sine  fixed 1000 Hz  sweep 100 -> 2000 Hz in 5000 ms
+1/2  select channel             m  mode (0 off, 1 fixed, 2 sweep)
+w    waveform (0 sine, 1 sinc)  f  fixed frequency, Hz
+s    sweep start, Hz            e  sweep end, Hz
+u    sweep duration, ms         a  show both channels
+?    this menu                  q/Esc  back to main menu
+fg1>
+\end{Terminal}
+    \centering\footnotesize (a) Function generator
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.49\textwidth}
+\begin{Terminal}
+Scope: trigger mode, trigger ch1 at 0 mV
+       sample rate 0: 166667 S/s (6 us)   ch1 trace on   ch2 trace on
+t  trigger voltage, mV          z  trigger level 0 V override on/off
+c  trigger channel 1/2          m  forced / trigger mode
+s  single capture (forced)      r  sample rate 0-3
+1  ch1 trace on/off             2  ch2 trace on/off
+h  reset scope + HDMI           ?  this menu
+q/Esc  back to main menu
+\end{Terminal}
+    \centering\footnotesize (b) Oscilloscope
+  \end{minipage}\\[6pt]
+  \begin{minipage}[t]{0.49\textwidth}
+\begin{Terminal}
+r  capture and run the FFT      1/2  channel
+n  points (1024 - 16384)        w  window Hann / rectangular
+z  display span, Hz (0 = auto)  d  list the first 64 bins
+?  this menu                    q/Esc  back to main menu
+Bin width = sample rate / points; change the rate in the scope menu.
+fft>
+\end{Terminal}
+    \centering\footnotesize (c) FFT
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.49\textwidth}
+\begin{Terminal}
+r  register dump                f  flag register
+s  scope status word            v  last 64 samples of ch1 or ch2
+l  newest ch1 / ch2 sample      x  reset scope + HDMI
+?  this menu                    q/Esc  back to main menu
+debug>
+\end{Terminal}
+    \centering\footnotesize (d) Debug
+  \end{minipage}
+  \caption{Submenu key lists as printed by the software (the title line of each submenu is omitted).}
+  \label{fig:submenus}
+\end{figure*}
+
+\subsection{Function Generator Control}
+
+Each channel has an independent mode (off, fixed, or sweep), waveform, fixed frequency, and sweep settings. A sweep is linear and repeats. For each channel in sweep mode, the TTC0 interrupt service routine computes
+\begin{equation}
+  F(t) = F_{\text{start}} + \left(F_{\text{end}} - F_{\text{start}}\right) \frac{t}{T}
+  \label{eq:sweep}
+\end{equation}
+once per millisecond and writes the result to the frequency register of that channel, restarting when $t$ reaches the sweep duration $T$. Each step is an integer number of hertz, descending sweeps are supported, and the register is written only when its value changes. Settings changed from the menu are applied with interrupts disabled so that the interrupt routine cannot read a partially updated configuration.
+
+\subsection{Oscilloscope Control}
+
+The trigger voltage is entered in millivolts and converted to ADC counts as $\text{counts} = \text{mV} \times 32768/5000$. A single capture is requested by writing bit~3 of SCOPE\_CTRL high and then low; the peripheral converts the rising edge into a request that is held until the state machine begins the capture. The reset command clears bit~31 for a few microseconds, which restarts the ADC state machine, the clocking wizard, and the HDMI output.
+
+\subsection{Live Measurement Display}
+
+The live measurement display (Fig.~\ref{fig:live}) is a full-screen view that is redrawn in place with ANSI escape sequences each time the hardware completes a 1~s measurement gate, as indicated by the new-measurement flag. It reports the frequency, period, peak-to-peak voltage, maximum, minimum, and midpoint of both channels, together with the current sample rate and function generator settings. Pressing \code{q} or Esc returns to the main menu.
+
+\begin{figure*}[!t]
+\begin{Terminal}
+Live measurements  (hardware, 1 s window, new line every second)
+q or Esc: back to the main menu
+
+               Frequency      Period         Vpp       Vmax       Vmin       Vmid
+  Channel 1      1000 Hz      1000.0 us    2200 mV    2749 mV     549 mV    1649 mV
+  Channel 2      2500 Hz       400.0 us    1000 mV    1699 mV     700 mV    1199 mV
+
+  sample rate 166667 S/s   FG1 off sine   FG2 off sine
+  updates: 3
+\end{Terminal}
+  \caption{Live measurement display, produced by the host test described in Section~\ref{sec:verif} with fixed values in the measurement registers.}
+  \label{fig:live}
+\end{figure*}
+
+\subsection{Spectrum Analysis}
+
+The FFT mode computes the spectrum of either channel from the capture buffer in five steps:
+\begin{enumerate}
+  \item \textit{Capture.} Clear the capture-done flag, set the capture hold bit, and wait for the buffer to fill, which takes at most 16,384 sample periods (0.8~s at the slowest rate). Read the newest $N$ pairs, where $N$ is a power of two from 1,024 to 16,384, and release the hold.
+  \item \textit{Preparation.} Subtract the mean, which is reported as the DC level, and apply either no window or the Hann window $w[n] = 0.5 - 0.5\cos(2\pi n/N)$~\cite{harris}.
+  \item \textit{Transform.} Compute an in-place radix-2 FFT~\cite{cooley} in single precision using a precomputed twiddle factor table.
+  \item \textit{Peak detection.} Find up to five local maxima, each the largest bin within $\pm3$ bins and at least five bins from the next. The frequency of each peak is refined by parabolic interpolation on the logarithm of the power in the three bins around it. The amplitude is computed from the energy in the entire main lobe,
+  \begin{equation}
+    A = 2\sqrt{\frac{\sum_{k \in \text{lobe}} |X[k]|^2}{N \sum_{n=0}^{N-1} w[n]^2}},
+    \label{eq:amp}
+  \end{equation}
+  which avoids the error of up to 1.4~dB that results from reading a single bin when a tone falls between two bins.
+  \item \textit{Display.} Print a table of the peaks and a text spectrum 64 columns wide, scaled at 4~dB per row down to $-60$~dB, over an automatic span of approximately eight times the strongest peak frequency or a span chosen by the user.
+\end{enumerate}
+
+The bin width equals the sample rate divided by $N$, which gives 10.2~Hz for 16,384 points at 166.7~kS/s and 1.27~Hz at 20.8~kS/s. Because the standalone build links only the standard C library, the software includes its own sine and cosine (quadrant reduction followed by a Taylor series), square root, and base-10 logarithm. Fig.~\ref{fig:fft} shows the output for a test signal consisting of a 1,000~mV tone at 1~kHz and a 100~mV tone at 3~kHz.
+
+\begin{figure}[!t]
+\begin{Terminal}[fontsize=\fontsize{5.9}{6.8}\selectfont]
+FFT: 16384 points, fs 166667 S/s, bin width 10.17 Hz, Hann window
+mean (DC) 1652 mV, removed before the FFT
+  #   frequency (Hz)   amplitude (mV peak)   level (dB)
+  1           1000.2             999.9             0.0
+  2           2999.9             100.0           -19.5
+
+   0 dB |      #
+        |      #
+        |      #
+ -12 dB |      #
+        |      #
+        |      #            #
+ -24 dB |      #            #
+        |      #            #
+        |      #            #
+ -36 dB |      #            #
+        |      #            #
+        |      #            #
+ -48 dB |      #            #
+        |#     #            #
+        |#     #            #
+        ++---------------+---------------+---------------+---------------+
+         0             2500            5000            7500          10000 Hz
+\end{Terminal}
+  \caption{FFT output for a 1~kHz, 1,000~mV tone plus a 3~kHz, 100~mV tone (host test).}
+  \label{fig:fft}
+\end{figure}
+
+\subsection{Debug Tools}
+
+The debug menu prints all 20 registers by name, decodes the flag register and the ten bits of the state machine status word, lists the most recent 64 samples of a channel with time stamps, and shows the newest sample pair. The 64-sample listing is taken from the capture buffer at the oscilloscope sample rate and uses the capture-done flag to determine when the buffer is ready.
+
+\subsection{Software Organization}
+
+The source file is divided into sections by subsystem: register access, function generator, oscilloscope, live measurement, capture buffer, FFT, debug, and the main menu. All hardware access passes through two macros built on \code{Xil\_In32} and \code{Xil\_Out32} with named register offsets, so the software does not depend on the generated driver. The function generator state is kept in one structure per channel that both the menus and the interrupt routine read. All waits use a millisecond counter advanced by the TTC0 interrupt, so every wait has a timeout.
+
+% ===========================================================================
+\section{Verification}
+\label{sec:verif}
+% ===========================================================================
+
+\subsection{Simulation}
+
+The complete peripheral was simulated in GHDL through its AXI interface. An AD7606 model produced two sine waves, and behavioral models replaced the clocking wizard, block RAM, and HDMI cores. To shorten the run, the measurement gate was reduced to 2~ms and the capture buffer to 64 entries through generics. A separate test bench exercised one function generator channel at several frequencies. Table~\ref{tab:sim} summarizes the checks; all passed.
+
+\begin{table}[!t]
+  \centering
+  \caption{Simulation Results}
+  \label{tab:sim}
+  \footnotesize
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Test & Result \\
+    \midrule
+    Frequency 1~Hz & first table step after 781,250 clocks \\
+    Frequency 1000~Hz & period of 50,000 clocks \\
+    Frequency 12,345~Hz & 12,345.0008~Hz average \\
+    Channel disabled & PWM never high (0~V DC) \\
+    Ch1 peak-to-peak, 1~V amplitude & 13,106 counts (1,999~mV) \\
+    Ch2 peak-to-peak, 0.5~V on 1~V offset & 6,553 counts (999~mV) \\
+    Maximum and minimum registers & ch1 $\pm$6,553; ch2 9,830 and 3,277 counts \\
+    Frequency, 5000 and 2500~Hz, 2~ms gate & 10 and 5 crossings \\
+    Capture buffer & oldest first, evenly spaced, none missing \\
+    Sample spacing, all state machine paths & 1,022 intervals, all exactly 6~$\mu$s \\
+    Sample rate select 11 & 48~$\mu$s per conversion \\
+    Forced mode & sampling continues; display stored only on request \\
+    SCOPE\_CTRL bit 31 cleared & conversions stop; FG registers unchanged \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Software Test on a Host Computer}
+
+The software was built for the Cortex-A9 in Vitis. It was also compiled with GCC on a Linux host and linked against a register-level model of the peripheral that returns fixed measurement values and synthetic capture data. This test exercised the menus, the sweep arithmetic, and the FFT without hardware. For the two-tone input of Fig.~\ref{fig:fft}, the FFT reported peaks at 1000.2~Hz with an amplitude of 999.9~mV and at 2999.9~Hz with an amplitude of 100.0~mV ($-19.5$~dB), compared with the true values of 1000~mV and 100~mV ($-20.0$~dB).
+
+% Board results: add photographs of the HDMI display, bench oscilloscope
+% captures of the filtered outputs, and terminal screenshots of the live
+% measurement display and an FFT of the function generator output here.
+
+% ===========================================================================
+\section{Conclusion}
+\label{sec:concl}
+% ===========================================================================
+
+A two-channel oscilloscope and function generator were implemented on the Zynq-7010, with all sample-rate processing in a single AXI4-Lite peripheral and all user interaction in software on the ARM Cortex-A9. The function generator produces sine and sinc waveforms with exact 1~Hz resolution, the oscilloscope samples at evenly spaced intervals in every mode, and the measurement and capture hardware supports a live measurement display and a 16,384-point FFT on the PS. The hardware described here is revision~2 of the peripheral (VERSION register value \code{0x00060002}), which added the 16,384-sample capture buffer, the maximum and minimum registers, and the 32-register address space. The asymmetry observed on the sinc output of channel~2 is consistent with the phase response of the RC reconstruction filter rather than with the digital design.
+
+\begin{thebibliography}{7}
+
+\bibitem{ug585}
+Xilinx, Inc., ``Zynq-7000 SoC technical reference manual,'' UG585 (v1.13), Apr. 2021.
+
+\bibitem{eeng484}
+C. Coulston, ``EENG 484 Advanced Digital Design laboratory materials,'' Colorado School of Mines, Golden, CO, USA, 2026.
+
+\bibitem{ax7010}
+ALINX, ``AX7010 Zynq-7000 development board user manual.''
+
+\bibitem{ad7606}
+Analog Devices, Inc., ``AD7606/AD7606-6/AD7606-4: 8-/6-/4-channel DAS with 16-bit, bipolar input, simultaneous sampling ADC,'' data sheet.
+
+\bibitem{axi}
+ARM Ltd., ``AMBA AXI and ACE protocol specification,'' ARM IHI 0022E, 2013.
+
+\bibitem{cooley}
+J. W. Cooley and J. W. Tukey, ``An algorithm for the machine calculation of complex Fourier series,'' \textit{Math. Comput.}, vol. 19, no. 90, pp. 297--301, Apr. 1965.
+
+\bibitem{harris}
+F. J. Harris, ``On the use of windows for harmonic analysis with the discrete Fourier transform,'' \textit{Proc. IEEE}, vol. 66, no. 1, pp. 51--83, Jan. 1978.
+
+\end{thebibliography}
+
+\end{document}

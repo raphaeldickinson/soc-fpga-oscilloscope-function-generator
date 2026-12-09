@@ -1,0 +1,12 @@
+verilog xil_defaultlib -i "../../../../../../../../../Xilinx/2026.1/Vivado/data/rsb/busdef" --include "C:/Xilinx/2026.1/Vivado/data/xilinx_vip/include" --include "../../../../lab05.gen/sources_1/bd/ZynqQWithPwm/ipshared/ec67/hdl" --include "../../../../lab05.gen/sources_1/bd/ZynqQWithPwm/ipshared/df05/hdl" --include "../../../../lab05.gen/sources_1/bd/ZynqQWithPwm/ipshared/f0b6/hdl/verilog" --include "../../../../lab05.gen/sources_1/bd/ZynqQWithPwm/ipshared/00fe/hdl/verilog" \
+"../../../bd/ZynqQWithPwm/ip/ZynqQWithPwm_processing_system7_0_0/sim/ZynqQWithPwm_processing_system7_0_0.v" \
+"../../../bd/ZynqQWithPwm/ip/ZynqQWithPwm_axi_smc_1/bd_0/sim/bd_b8e2.v" \
+
+sv xil_defaultlib -i "../../../../../../../../../Xilinx/2026.1/Vivado/data/rsb/busdef" --include "C:/Xilinx/2026.1/Vivado/data/xilinx_vip/include" --include "../../../../lab05.gen/sources_1/bd/ZynqQWithPwm/ipshared/ec67/hdl" --include "../../../../lab05.gen/sources_1/bd/ZynqQWithPwm/ipshared/df05/hdl" --include "../../../../lab05.gen/sources_1/bd/ZynqQWithPwm/ipshared/f0b6/hdl/verilog" --include "../../../../lab05.gen/sources_1/bd/ZynqQWithPwm/ipshared/00fe/hdl/verilog" \
+"../../../bd/ZynqQWithPwm/ip/ZynqQWithPwm_axi_smc_1/bd_0/ip/ip_0/sim/bd_b8e2_sc_ul_0.sv" \
+"../../../bd/ZynqQWithPwm/ip/ZynqQWithPwm_axi_smc_1/sim/ZynqQWithPwm_axi_smc_1.sv" \
+
+verilog xil_defaultlib "glbl.v"
+
+# Do not sort compile order
+nosort

@@ -1,0 +1,14 @@
+vhdl xil_defaultlib  \
+"../../../bd/ZynqQWithPwm/ipshared/c0f1/hdl/enhancedPwm_AXI_slave_lite_v1_0_S00_AXI.vhd" \
+"../../../bd/ZynqQWithPwm/ipshared/c0f1/src/basicBuildingBlocksVhdl_package.vhd" \
+"../../../bd/ZynqQWithPwm/ipshared/c0f1/src/enhancedPwm.vhd" \
+"../../../bd/ZynqQWithPwm/ipshared/c0f1/src/genericComparator.vhd" \
+"../../../bd/ZynqQWithPwm/ipshared/c0f1/src/genericCounter.vhd" \
+"../../../bd/ZynqQWithPwm/ipshared/c0f1/hdl/enhancedPwm_AXI.vhd" \
+"../../../bd/ZynqQWithPwm/ipshared/c0f1/src/genericRegister.vhd" \
+"../../../bd/ZynqQWithPwm/ip/ZynqQWithPwm_enhancedPwm_AXI_0_0/sim/ZynqQWithPwm_enhancedPwm_AXI_0_0.vhd" \
+"../../../bd/ZynqQWithPwm/ip/ZynqQWithPwm_rst_ps7_0_50M_1/sim/ZynqQWithPwm_rst_ps7_0_50M_1.vhd" \
+"../../../bd/ZynqQWithPwm/sim/ZynqQWithPwm.vhd" \
+
+# Do not sort compile order
+nosort

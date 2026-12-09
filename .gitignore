@@ -1,0 +1,20 @@
+# Vivado temporary and cache files
+*.cache/
+*.tmp/
+.Xil/
+*.jou
+*.log
+*.str
+*.backup.*
+
+# Vitis workspace state
+Vitis_lab06/_ide/.wsdata/
+Vitis_lab06/_ide/logs/
+Vitis_lab06/_ide/workspace_journal*.py
+**/src/.cache/
+
+# CMake intermediate files from the Vitis builds
+CMakeFiles/
+
+# Local Vitis connection settings
+Vitis_lab06/_ide/.peers.ini
